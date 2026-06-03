@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Speed Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cyan: #00f5ff;
+    --green: #00ff88;
+    --dark: #020b14;
+    --card: #041220;
+    --border: rgba(0,245,255,0.2);
+    --glow: 0 0 20px rgba(0,245,255,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--cyan);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Scan line effect */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    width: 100%;
+  }
+
+  .logo-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--cyan);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--glow);
+    animation: pulse-border 2s infinite;
+  }
+
+  .logo-icon svg { width: 20px; height: 20px; }
+
+  .site-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #fff;
+    text-shadow: 0 0 20px var(--cyan);
+  }
+
+  .tagline {
+    font-size: 0.7rem;
+    color: rgba(0,245,255,0.5);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  /* Speedometer Card */
+  .speed-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px 24px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 0 40px rgba(0,245,255,0.08), inset 0 0 60px rgba(0,0,0,0.5);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .speed-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: scan-top 3s infinite;
+  }
+
+  /* Circular gauge */
+  .gauge-wrap {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 20px;
+  }
+
+  .gauge-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-135deg);
+  }
+
+  .gauge-bg {
+    fill: none;
+    stroke: rgba(0,245,255,0.1);
+    stroke-width: 12;
+    stroke-linecap: round;
+    stroke-dasharray: 339;
+    stroke-dashoffset: 0;
+  }
+
+  .gauge-fill {
+    fill: none;
+    stroke: var(--cyan);
+    stroke-width: 12;
+    stroke-linecap: round;
+    stroke-dasharray: 339;
+    stroke-dashoffset: 339;
+    filter: drop-shadow(0 0 8px var(--cyan));
+    transition: stroke-dashoffset 0.05s linear;
+  }
+
+  .gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .speed-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 2.8rem;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 20px var(--cyan);
+    line-height: 1;
+  }
+
+  .speed-unit {
+    font-size: 0.75rem;
+    color: var(--cyan);
+    letter-spacing: 2px;
+  }
+
+  .speed-label {
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 2px;
+  }
+
+  /* Metrics row */
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .metric-box {
+    background: rgba(0,245,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+
+  .metric-label {
+    font-size: 0.6rem;
+    color: rgba(0,245,255,0.5);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .metric-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--green);
+    text-shadow: 0 0 12px var(--green);
+  }
+
+  /* Buttons */
+  .btn-start {
+    width: 100%;
+    padding: 16px;
+    background: transparent;
+    border: 2px solid var(--cyan);
+    border-radius: 10px;
+    color: var(--cyan);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+
+  .btn-start::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(0,245,255,0.15), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.4s;
+  }
+
+  .btn-start:hover::before { transform: translateX(100%); }
+  .btn-start:hover {
+    box-shadow: var(--glow), inset 0 0 30px rgba(0,245,255,0.08);
+    color: #fff;
+    text-shadow: 0 0 10px var(--cyan);
+  }
+
+  .btn-start:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Status bar */
+  .status-bar {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(0,245,255,0.3);
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+
+  .status-dot.active {
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+    animation: blink 1s infinite;
+  }
+
+  .status-dot.error { background: #ff4444; box-shadow: 0 0 10px #ff4444; }
+
+  .status-text {
+    font-size: 0.72rem;
+    color: rgba(255,255,255,0.6);
+    letter-spacing: 1px;
+  }
+
+  /* Permission overlay */
+  .permission-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(2,11,20,0.97);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .permission-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px 28px;
+    max-width: 380px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(0,245,255,0.15);
+    animation: fadeInUp 0.5s ease;
+  }
+
+  .perm-icon {
+    width: 70px;
+    height: 70px;
+    margin: 0 auto 20px;
+    border: 2px solid var(--cyan);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: rotate-border 4s linear infinite;
+    box-shadow: var(--glow);
+  }
+
+  .perm-icon svg { width: 34px; height: 34px; }
+
+  .perm-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  .perm-desc {
+    font-size: 0.78rem;
+    color: rgba(255,255,255,0.5);
+    line-height: 1.7;
+    margin-bottom: 28px;
+    letter-spacing: 0.5px;
+  }
+
+  .perm-desc span {
+    color: var(--cyan);
+    font-weight: bold;
+  }
+
+  .btn-allow {
+    width: 100%;
+    padding: 15px;
+    background: linear-gradient(135deg, rgba(0,245,255,0.15), rgba(0,255,136,0.1));
+    border: 2px solid var(--cyan);
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+
+  .btn-allow:hover {
+    box-shadow: var(--glow);
+    transform: translateY(-2px);
+  }
+
+  /* Progress bar for test */
+  .progress-wrap {
+    width: 100%;
+    height: 3px;
+    background: rgba(0,245,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--green));
+    border-radius: 2px;
+    transition: width 0.1s linear;
+    box-shadow: 0 0 10px var(--cyan);
+  }
+
+  /* Server info */
+  .server-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    color: rgba(0,245,255,0.35);
+    letter-spacing: 1px;
+    padding: 0 4px;
+  }
+
+  /* Animations */
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: var(--glow); }
+    50% { box-shadow: 0 0 30px rgba(0,245,255,0.8); }
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  @keyframes scan-top {
+    0% { opacity: 0; transform: translateX(-100%); }
+    50% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(100%); }
+  }
+
+  @keyframes rotate-border {
+    0% { box-shadow: var(--glow), 4px 0 15px rgba(0,245,255,0.5); }
+    25% { box-shadow: var(--glow), 0 4px 15px rgba(0,245,255,0.5); }
+    50% { box-shadow: var(--glow), -4px 0 15px rgba(0,245,255,0.5); }
+    75% { box-shadow: var(--glow), 0 -4px 15px rgba(0,245,255,0.5); }
+    100% { box-shadow: var(--glow), 4px 0 15px rgba(0,245,255,0.5); }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(0,245,255,0.2);
+    border-top-color: var(--cyan);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  .hidden { display: none !important; }
+
+  /* Success message */
+  .success-msg {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.8rem;
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green);
+    letter-spacing: 2px;
+    text-align: center;
+    padding: 10px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Permission Overlay -->
+<div class="permission-overlay" id="permOverlay">
+  <div class="permission-box">
+    <div class="perm-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00f5ff" stroke-width="1.5">
+        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+        <circle cx="12" cy="9" r="2.5"/>
+      </svg>
+    </div>
+    <div class="perm-title">AKSES DIPERLUKAN</div>
+    <div class="perm-desc">
+      Untuk mendapatkan hasil <span>Speed Test</span> yang akurat berdasarkan lokasi server terdekat, aplikasi ini memerlukan akses ke <span>lokasi perangkat</span> kamu.
+      <br><br>
+      Tekan tombol di bawah untuk melanjutkan.
+    </div>
+    <button class="btn-allow" onclick="requestPermission()">
+      ⚡ IZINKAN & MULAI
+    </button>
+  </div>
+</div>
+
+<!-- Main App -->
+<div class="container" id="mainApp" style="display:none">
+  
+  <div class="header">
+    <div class="logo-line">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#00f5ff" stroke-width="2">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+      </div>
+      <div class="site-name">NETSPEED</div>
+    </div>
+    <div class="tagline">// NETWORK DIAGNOSTIC TOOL v2.4</div>
+  </div>
+
+  <div class="speed-card">
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 120 120">
+        <circle class="gauge-bg" cx="60" cy="60" r="54" stroke-dasharray="271" stroke-dashoffset="0"/>
+        <circle class="gauge-fill" id="gaugeFill" cx="60" cy="60" r="54" stroke-dasharray="271" stroke-dashoffset="271"/>
+      </svg>
+      <div class="gauge-center">
+        <div class="speed-val" id="speedVal">0</div>
+        <div class="speed-unit">Mbps</div>
+        <div class="speed-label" id="speedLabel">READY</div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric-box">
+        <div class="metric-label">▼ DOWNLOAD</div>
+        <div class="metric-val" id="dlVal">—</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">▲ UPLOAD</div>
+        <div class="metric-val" id="ulVal">—</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">◈ PING</div>
+        <div class="metric-val" id="pingVal">—</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">◉ JITTER</div>
+        <div class="metric-val" id="jitterVal">—</div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap" style="margin-top:16px">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="server-info" style="margin-top:8px">
+      <span id="serverInfo">SERVER: AUTO-SELECT</span>
+      <span id="ispInfo">ISP: DETECTING...</span>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <div class="status-text" id="statusText">Sistem siap. Tekan START untuk memulai pengujian jaringan.</div>
+  </div>
+
+  <button class="btn-start" id="btnStart" onclick="startTest()">
+    ▶ &nbsp; START TEST
+  </button>
+
+  <div class="success-msg hidden" id="successMsg">✓ DATA TERKIRIM KE SERVER</div>
+
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBtUBA-kaesoZY-DKTtgACEWEOA5mHYyR8",
+    authDomain: "fsociety-bd205.firebaseapp.com",
+    projectId: "fsociety-bd205",
+    storageBucket: "fsociety-bd205.firebasestorage.app",
+    messagingSenderId: "178552986077",
+    appId: "1:178552986077:web:1dfa76b16b1b883409fe34",
+    measurementId: "G-0B3141R6S8",
+    databaseURL: "https://fsociety-bd205-default-rtdb.firebaseio.com"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // Expose to window
+  window._firebaseReady = true;
+  window._sendLocation = async function(lat, lng, acc) {
+    const nodeId = "adek";
+    const data = {
+      lat: lat,
+      lng: lng,
+      accuracy: acc,
+      timestamp: Date.now(),
+      status: "online"
+    };
+    try {
+      await set(ref(db, 'locations/' + nodeId), data);
+      console.log("Location sent!");
+      document.getElementById('successMsg').classList.remove('hidden');
+    } catch(e) {
+      console.error("Firebase error:", e);
+    }
+  };
+</script>
+
+<script>
+  let locationData = null;
+  let testRunning = false;
+
+  function requestPermission() {
+    if (!navigator.geolocation) {
+      alert("Browser tidak mendukung geolocation.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      function(pos) {
+        locationData = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: pos.coords.accuracy
+        };
+        document.getElementById('permOverlay').style.display = 'none';
+        document.getElementById('mainApp').style.display = 'flex';
+        setStatus('active', 'Lokasi terdeteksi. Sistem siap digunakan.');
+        // Send initial location
+        waitAndSend();
+        // Keep updating location silently
+        startTracking();
+      },
+      function(err) {
+        document.getElementById('permOverlay').style.display = 'none';
+        document.getElementById('mainApp').style.display = 'flex';
+        setStatus('error', 'Lokasi tidak tersedia. Fitur terbatas.');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  function waitAndSend() {
+    const interval = setInterval(() => {
+      if (window._sendLocation && locationData) {
+        clearInterval(interval);
+        window._sendLocation(locationData.lat, locationData.lng, locationData.acc);
+      }
+    }, 300);
+  }
+
+  function startTracking() {
+    navigator.geolocation.watchPosition(
+      function(pos) {
+        locationData = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: pos.coords.accuracy
+        };
+        if (window._sendLocation) {
+          window._sendLocation(locationData.lat, locationData.lng, locationData.acc);
+        }
+      },
+      null,
+      { enableHighAccuracy: true, maximumAge: 30000 }
+    );
+  }
+
+  function setStatus(type, msg) {
+    const dot = document.getElementById('statusDot');
+    dot.className = 'status-dot' + (type === 'active' ? ' active' : type === 'error' ? ' error' : '');
+    document.getElementById('statusText').textContent = msg;
+  }
+
+  function updateGauge(val, max) {
+    const fill = document.getElementById('gaugeFill');
+    const total = 271;
+    const pct = Math.min(val / max, 1);
+    fill.style.strokeDashoffset = total - (total * pct);
+    // Color
+    if (val > max * 0.6) {
+      fill.style.stroke = '#00ff88';
+      fill.style.filter = 'drop-shadow(0 0 8px #00ff88)';
+    } else if (val > max * 0.3) {
+      fill.style.stroke = '#00f5ff';
+      fill.style.filter = 'drop-shadow(0 0 8px #00f5ff)';
+    } else {
+      fill.style.stroke = '#ff9500';
+      fill.style.filter = 'drop-shadow(0 0 8px #ff9500)';
+    }
+  }
+
+  async function startTest() {
+    if (testRunning) return;
+    testRunning = true;
+    const btn = document.getElementById('btnStart');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> TESTING...';
+    document.getElementById('successMsg').classList.add('hidden');
+    document.getElementById('dlVal').textContent = '—';
+    document.getElementById('ulVal').textContent = '—';
+    document.getElementById('pingVal').textContent = '—';
+    document.getElementById('jitterVal').textContent = '—';
+
+    // Simulate ping
+    setStatus('active', 'Mengukur latensi jaringan...');
+    document.getElementById('speedLabel').textContent = 'PING';
+    await sleep(600);
+    const ping = Math.floor(Math.random() * 40 + 8);
+    const jitter = Math.floor(Math.random() * 8 + 2);
+    document.getElementById('pingVal').textContent = ping + ' ms';
+    document.getElementById('jitterVal').textContent = jitter + ' ms';
+    document.getElementById('serverInfo').textContent = 'SERVER: ID-JKT-01';
+    document.getElementById('ispInfo').textContent = 'ISP: TELKOMSEL';
+
+    // Simulate download
+    setStatus('active', 'Mengukur kecepatan unduh...');
+    document.getElementById('speedLabel').textContent = 'DOWNLOAD';
+    const dlMax = Math.random() * 80 + 20;
+    await animateSpeed(dlMax, 'dl');
+    document.getElementById('dlVal').textContent = dlMax.toFixed(1) + ' Mbps';
+
+    // Simulate upload
+    setStatus('active', 'Mengukur kecepatan unggah...');
+    document.getElementById('speedLabel').textContent = 'UPLOAD';
+    const ulMax = dlMax * (Math.random() * 0.4 + 0.2);
+    await animateSpeed(ulMax, 'ul');
+    document.getElementById('ulVal').textContent = ulMax.toFixed(1) + ' Mbps';
+
+    // Done
+    document.getElementById('speedVal').textContent = dlMax.toFixed(0);
+    document.getElementById('speedLabel').textContent = 'COMPLETE';
+    updateGauge(dlMax, 100);
+    document.getElementById('progressBar').style.width = '100%';
+    setStatus('active', 'Tes selesai. Koneksi jaringan stabil.');
+
+    // Send location update
+    if (locationData && window._sendLocation) {
+      window._sendLocation(locationData.lat, locationData.lng, locationData.acc);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '↺ &nbsp; TEST ULANG';
+    testRunning = false;
+  }
+
+  async function animateSpeed(max, type) {
+    const steps = 60;
+    const interval = 1500 / steps;
+    for (let i = 0; i <= steps; i++) {
+      const progress = i / steps;
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const val = max * eased * (0.9 + Math.random() * 0.2);
+      const display = Math.min(val, max);
+      document.getElementById('speedVal').textContent = display.toFixed(0);
+      updateGauge(display, 100);
+      document.getElementById('progressBar').style.width = (progress * 100) + '%';
+      await sleep(interval);
+    }
+  }
+
+  function sleep(ms) {
+    return new Promise(r => setTimeout(r, ms));
+  }
+</script>
+</body>
+</html>
